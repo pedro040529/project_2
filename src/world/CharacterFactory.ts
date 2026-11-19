@@ -132,6 +132,9 @@ function drawFace(ctx: CanvasRenderingContext2D, expr: Expression, glow: string)
 type ReactionKind = "none" | "celebrate" | "lose" | "pickup";
 
 export class GuardianCharacter {
+  private ambientStyle: number | null = null;
+  private ambientIntensity = 0.4;
+  private ambientT = 0;
   readonly root = new THREE.Group();
   private hips = new THREE.Group();
   private head = new THREE.Group();
@@ -425,6 +428,20 @@ export class GuardianCharacter {
     this.holdingOrb = false;
   }
 
+  /**
+   * Baile "en el sitio" para minijuegos donde el personaje no se desplaza: va rotando entre 4 pasos
+   * (balanceo, brazos arriba, trote en el sitio, saludo). `style` desfasa cuál empieza para que cada
+   * personaje haga uno distinto; `intensity` (0..1) acelera y exagera el movimiento.
+   */
+  setAmbient(style: number | null, intensity = 0.4): void {
+    this.ambientStyle = style;
+    this.ambientIntensity = intensity;
+  }
+
+  setAmbientIntensity(intensity: number): void {
+    this.ambientIntensity = intensity;
+  }
+
   /** Sostiene el orbe sobre la cabeza (brazos arriba) mientras lo tiene. */
   setHoldingOrb(holding: boolean): void {
     this.holdingOrb = holding;
@@ -448,6 +465,7 @@ export class GuardianCharacter {
     this.legL.rotation.x = this.legR.rotation.x = 0;
     this.hips.rotation.set(0, 0, 0);
     this.bobPhase += dt * 2.2;
+    this.ambientT += dt;
     this.walkPhase += dt * (6 + speed01 * 6);
     const now = performance.now();
 
@@ -493,6 +511,16 @@ export class GuardianCharacter {
       this.armL.rotation.z = 0;
       this.armR.rotation.z = 0;
       this.hips.rotation.z = yawLean;
+      if (this.ambientStyle !== null) {
+        // nervioso con el orbe en las manos: pasitos en el sitio, y los brazos tiemblan más cuanto más energía tiene
+        const k = this.ambientIntensity;
+        const f = 7 + k * 9;
+        this.legL.rotation.x = Math.sin(this.ambientT * f) * (0.2 + 0.35 * k);
+        this.legR.rotation.x = Math.sin(this.ambientT * f + Math.PI) * (0.2 + 0.35 * k);
+        this.armL.rotation.x += Math.sin(this.ambientT * f * 1.7) * 0.16 * k;
+        this.armR.rotation.x += Math.sin(this.ambientT * f * 1.7 + 1) * 0.16 * k;
+        this.hips.rotation.z += Math.sin(this.ambientT * f * 0.5) * 0.06 * (0.4 + k);
+      }
       return;
     }
     if (this.shotTimer > 0) {
@@ -532,6 +560,54 @@ export class GuardianCharacter {
       this.head.rotation.x = 0.06;
       this.armL.rotation.x = 0.15;
       this.armR.rotation.x = this.armed ? -1.2 : 0.15;
+      return;
+    }
+
+    // baile en el sitio (no se desplaza): 4 pasos que van rotando cada pocos segundos
+    if (this.ambientStyle !== null && speed01 < 0.05) {
+      const k = this.ambientIntensity;
+      const t = this.ambientT;
+      const ph = t * (5 + k * 5);
+      const variant = (this.ambientStyle + Math.floor(t / 4.5)) % 4;
+      const PI = Math.PI;
+      switch (variant) {
+        case 0: // balanceo: piernas y brazos alternados, caderas de lado a lado
+          this.legL.rotation.x = Math.max(0, Math.sin(ph)) * 0.55;
+          this.legR.rotation.x = Math.max(0, Math.sin(ph + PI)) * 0.55;
+          this.armL.rotation.x = Math.sin(ph) * 0.9;
+          this.armR.rotation.x = -Math.sin(ph) * 0.9;
+          this.hips.rotation.z = Math.sin(ph * 0.5) * 0.14;
+          this.head.rotation.z = Math.sin(ph * 0.5) * 0.18;
+          this.hips.position.y = HIP_Y + Math.abs(Math.sin(ph)) * 0.05;
+          break;
+        case 1: // brazos arriba al ritmo
+          this.armL.rotation.x = -2.3 + Math.sin(ph) * 0.45;
+          this.armR.rotation.x = -2.3 - Math.sin(ph) * 0.45;
+          this.legL.rotation.x = Math.sin(ph * 2) * 0.25;
+          this.legR.rotation.x = -Math.sin(ph * 2) * 0.25;
+          this.hips.rotation.z = Math.sin(ph) * 0.08;
+          this.head.rotation.x = -0.1 + Math.sin(ph * 2) * 0.08;
+          this.hips.position.y = HIP_Y + Math.abs(Math.sin(ph)) * 0.07;
+          break;
+        case 2: // trote en el sitio
+          this.legL.rotation.x = Math.sin(ph * 1.6) * 0.9;
+          this.legR.rotation.x = Math.sin(ph * 1.6 + PI) * 0.9;
+          this.armL.rotation.x = Math.sin(ph * 1.6 + PI) * 0.8;
+          this.armR.rotation.x = Math.sin(ph * 1.6) * 0.8;
+          this.hips.rotation.x = 0.12;
+          this.hips.position.y = HIP_Y + Math.abs(Math.sin(ph * 1.6)) * 0.05;
+          break;
+        default: // saludo: un brazo saluda mientras mueve las caderas
+          this.armR.rotation.x = -2.7 + Math.sin(ph * 1.5) * 0.35;
+          this.armL.rotation.x = 0.25;
+          this.legL.rotation.x = Math.sin(ph * 0.7) * 0.22;
+          this.legR.rotation.x = -Math.sin(ph * 0.7) * 0.22;
+          this.hips.rotation.z = Math.sin(ph * 0.7) * 0.1;
+          this.head.rotation.z = Math.sin(ph * 0.7) * 0.2;
+          this.hips.position.y = HIP_Y + Math.abs(Math.sin(ph * 0.7)) * 0.03;
+      }
+      this.fins.forEach((f, i) => (f.rotation.x = Math.sin(this.bobPhase * 1.4 + i) * 0.1));
+      if (this.cape) this.cape.rotation.x = 0.12 + Math.sin(ph) * 0.08;
       return;
     }
 

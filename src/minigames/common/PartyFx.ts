@@ -81,13 +81,11 @@ export class PartyActor {
    * @param now reloj del minijuego (segundos)
    * @param energy 0..1: energía del orbe; el rebote se acelera y tiembla cuando sube
    * @param holder true si este personaje tiene el orbe
-   * @param moving true si va corriendo (la carrera ya trae su propio rebote: no se suma el de reposo)
    */
-  pose(now: number, energy: number, holder: boolean, moving = false): Pose {
+  pose(now: number, energy: number, holder: boolean): Pose {
     const p = neutralPose();
 
     // ---- rebote base ("baila" al ritmo de la tensión) ----
-    if (moving) return this.withFx(p, now);
     const rate = holder ? 3.2 + energy * 3 : 2.6 + energy * 6;
     const s = Math.sin(now * rate + this.phase);
     p.y = Math.max(0, s) * (holder ? 0.05 : 0.11 + energy * 0.12);
