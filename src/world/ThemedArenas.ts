@@ -318,33 +318,6 @@ export function buildOrbChamber(radius: number, _physics?: PhysicsWorld): ArenaB
     group.add(lamp);
   }
 
-  // Puestos: plataforma oscura con aro de neón del color del jugador y cinta de energía hacia el centro
-  const seatR = radius * 0.68;
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    const x = Math.cos(a) * seatR;
-    const z = Math.sin(a) * seatR;
-    const col = ORB_SEAT_COLORS[i];
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.75, 0.28, 36), dark(0x0f1338, 0.4, 0.5));
-    pad.position.set(x, 0.14, z);
-    pad.castShadow = true;
-    pad.receiveShadow = true;
-    group.add(pad);
-    const inner = new THREE.Mesh(new THREE.CircleGeometry(1.3, 32), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.5 }));
-    inner.rotation.x = -Math.PI / 2;
-    inner.position.set(x, 0.29, z);
-    group.add(inner);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.1, 8, 40), glow(col, 2.4));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.set(x, 0.3, z);
-    group.add(rim);
-    const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.3, seatR - 1.9), glow(col, 1.3));
-    lane.rotation.x = -Math.PI / 2;
-    lane.rotation.z = -a + Math.PI / 2;
-    lane.position.set(Math.cos(a) * seatR * 0.5, 0.04, Math.sin(a) * seatR * 0.5);
-    group.add(lane);
-  }
-
   // Pedestal central con anillos que giran
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.65, 0.55, 28), dark(0x0f1338, 0.35, 0.6));
   ped.position.y = 0.27;
