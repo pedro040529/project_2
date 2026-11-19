@@ -18,6 +18,8 @@ export class CharacterRig {
   private aimTime = 0;
   /** Con el movimiento bloqueado el personaje se queda en su puesto (Bajo Presión). */
   movementLocked = false;
+  /** Si no es null, sustituye a la decisión del controlador (minijuegos que mueven a los personajes "por guion"). */
+  scriptedIntent: { x: number; z: number } | null = null;
   /** Si no es null, el personaje mira siempre hacia ese rumbo (la cámara), aunque se desplace en otra dirección. */
   facingYaw: number | null = null;
 
@@ -64,7 +66,7 @@ export class CharacterRig {
   /** Llamar antes de physics.step(): traduce la decisión del controlador en velocidad física. */
   preStep(dt: number): void {
     this.controller.update(dt);
-    const { x, z } = this.movementLocked ? { x: 0, z: 0 } : this.controller.moveIntent;
+    const { x, z } = this.scriptedIntent ?? (this.movementLocked ? { x: 0, z: 0 } : this.controller.moveIntent);
     const speedScale = this.controller.kind === "ai" ? 1 : 1;
     this.physics.driveVelocity(this.participant.id, x, z, this.maxSpeed * speedScale);
     void speedScale;

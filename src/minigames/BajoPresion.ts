@@ -7,6 +7,7 @@ import type { IMinigame, MinigameContext } from "./IMinigame";
 import type { Deck } from "../core/ScenarioManager";
 import type { Participant } from "../entities/Participant";
 import { ArenaRuntime } from "./common/ArenaRuntime";
+import { PartyActor, cameraSway } from "./common/PartyFx";
 import { buildOrbChamber, ORB_SEAT_COLORS } from "../world/ThemedArenas";
 import { BurstSystem } from "../world/Burst";
 import { AnswerGate, OrbCircuit, OrbEnergy } from "../core/OrbCircuit";
@@ -27,6 +28,11 @@ import { testTimeScale } from "../utils/testHooks";
 type Phase = "holding" | "feedback" | "flight" | "roundBreak";
 
 const flightEase = gsap.parseEase("power2.inOut");
+/** Tamaño de los personajes en esta escena: la cámara está lejos y a escala 1 se verían diminutos. */
+const CHAR_SCALE = 1.55;
+/** Mientras no tienen el orbe, los personajes trotan en círculo alrededor de su plataforma. */
+const JOG_RADIUS = 2.1;
+const JOG_SPEED = 0.5; // fracción de su velocidad máxima
 const COLOR_LOW = new THREE.Color(0x39e1ff);
 const COLOR_MID = new THREE.Color(0xffc83d);
 const COLOR_HIGH = new THREE.Color(0xff3b3b);
@@ -71,6 +77,15 @@ export class BajoPresion implements IMinigame {
   private answered = false;
   private gate = new AnswerGate(0.4);
   private streak = 0;
+  // --- vida del escenario (ver PartyFx) ---
+  private actors = new Map<string, PartyActor>();
+  private baseYaw = new Map<string, number>();
+  private seatCenter = new Map<string, { x: number; z: number }>();
+  private jogDir = new Map<string, 1 | -1>();
+  private camShake = 0;
+  private camPunch = 0;
+  private sparkTimer = 0;
+  private trailTimer = 0;
   private prevFov = 60;
   private prevFog: { near: number; far: number } | null = null;
   private calmUntil = 0; // brillo tranquilo tras estabilizarse
@@ -93,8 +108,9 @@ export class BajoPresion implements IMinigame {
     // anchas el panel de preguntas va a la derecha, así que el escenario se corre un poco a la izquierda.
     this.arenaRuntime.stageCamera = (cam) => {
       // Cámara estilo "party game": detrás de tu puesto, ángulo suave y lente cerrada (poca deformación).
-      if (cam.fov !== 38) {
-        cam.fov = 38;
+      const fov = 38 - this.camPunch * 4;
+      if (Math.abs(cam.fov - fov) > 0.01) {
+        cam.fov = fov;
         cam.updateProjectionMatrix();
       }
       const w = window.innerWidth;
@@ -115,7 +131,13 @@ export class BajoPresion implements IMinigame {
       const k = Math.max(1, needW, needH);
       const side = wide ? -(panelW / w) * halfW * k : 0;
       const lift = wide ? 0 : 5.5 * k; // en estrechas, mirar más cerca para que la escena suba sobre el panel
-      cam.position.set(dir.x * k, dir.y * k, side);
+      const sw = cameraSway(this.clock); // balanceo lento: la cámara respira
+      const sh = this.camShake;
+      cam.position.set(
+        dir.x * k + sw.x * 0.5 + (Math.random() - 0.5) * sh,
+        dir.y * k + sw.y + (Math.random() - 0.5) * sh * 0.6,
+        side + sw.x * 0.6 + (Math.random() - 0.5) * sh
+      );
       cam.lookAt(-1.5 + lift, 0.2, side);
     };
     this.prevFov = this.ctx.camera.fov;
@@ -135,6 +157,19 @@ export class BajoPresion implements IMinigame {
     for (const rig of this.arenaRuntime.rigs.values()) {
       rig.movementLocked = true;
       rig.lookAt(center);
+    }
+
+    // Vida: cada personaje rebota con su propio ritmo y tiene una burbuja de emoción sobre la cabeza.
+    let idx = 0;
+    for (const [id, rig] of this.arenaRuntime.rigs) {
+      rig.root.rotation.order = "YXZ"; // girar primero y luego inclinar: la inclinación es relativa a hacia dónde mira
+      const pos = this.participant(id).position;
+      const len = Math.hypot(pos[0], pos[2]) || 1;
+      this.actors.set(id, new PartyActor(idx * 1.9, { x: pos[0] / len, z: pos[2] / len }));
+      this.baseYaw.set(id, rig.root.rotation.y);
+      this.seatCenter.set(id, { x: pos[0], z: pos[2] });
+      this.jogDir.set(id, idx % 2 ? 1 : -1);
+      idx++;
     }
 
     this.buildOrb();
@@ -170,7 +205,7 @@ export class BajoPresion implements IMinigame {
     this.orbLight = new THREE.PointLight(0x39e1ff, 6, 9, 2);
     this.orb.add(this.orbCore, this.orbShell, this.orbLight);
     const label = this.ctx.labelRenderer.createLabel("ORBE", "");
-    label.position.set(0, 0.95, 0);
+    label.position.set(2.1, -2.95, 0); // debajo de la plataforma de quien lo tiene: no tapa al personaje
     this.orbLabelText = label.element.lastChild as HTMLElement;
     this.orb.add(label);
     this.arenaRuntime.group.add(this.orb);
@@ -181,7 +216,7 @@ export class BajoPresion implements IMinigame {
       id: this.id,
       step: 3,
       title: "Bajo Presión",
-      goal: "Todos quedan en su puesto y el Orbe Inestable viaja solo de mano en mano. Cuando te toque, tienes 15 segundos para elegir una de 3 respuestas. Si la energía llega al 100 % explota; si llega a 0 % se estabiliza.",
+      goal: "Los jugadores trotan alrededor de su plataforma mientras el Orbe Inestable viaja solo de mano en mano; quien lo recibe corre a su puesto. Cuando te toque, tienes 15 segundos para elegir una de 3 respuestas. Si la energía llega al 100 % explota; si llega a 0 % se estabiliza.",
       rules: [
         { points: "+100", text: "Respuesta correcta · el orbe se enfría 10 %", tone: "good" },
         { points: "−50", text: "Respuesta incorrecta o sin responder · el orbe se calienta 25 %", tone: "bad" },
@@ -197,6 +232,9 @@ export class BajoPresion implements IMinigame {
   start(): void {
     this.started = true;
     this.ctx.audio.playMinigameMusic(() => this.musicIntensity());
+    // los 4 personajes "caen" a su plataforma, uno tras otro
+    let order = 0;
+    for (const id of this.arenaRuntime.rigs.keys()) this.fx(id, "enter", order++ * 0.14);
     this.beginHolding();
   }
 
@@ -215,7 +253,7 @@ export class BajoPresion implements IMinigame {
 
   private holderAnchor(id: string): THREE.Vector3 {
     const p = this.participant(id).position;
-    return new THREE.Vector3(p[0], 2.0, p[2]);
+    return new THREE.Vector3(p[0], 3.05, p[2]); // sobre la cabeza del personaje agrandado
   }
 
   private holderLabel(id: string): string {
@@ -224,6 +262,97 @@ export class BajoPresion implements IMinigame {
 
   private snapOrbToHolder(): void {
     this.orb.position.copy(this.holderAnchor(this.circuit.holderId));
+  }
+
+  // ---------------- vida del escenario ----------------
+
+  private fx(id: string, kind: Parameters<PartyActor["trigger"]>[0], delay = 0): void {
+    this.actors.get(id)?.trigger(kind, this.clock, delay);
+  }
+
+  /**
+   * Movimiento "por guion": quien tiene el orbe (o está a punto de recibirlo) corre a su plataforma y se queda
+   * quieto; los demás trotan en círculo alrededor de la suya. Se calcula ANTES del paso de física.
+   */
+  private driveMovement(): void {
+    const holderId = this.circuit.holderId;
+    const incoming = this.phase === "flight" ? this.flight.target : null;
+    for (const [id, rig] of this.arenaRuntime.rigs) {
+      const seat = this.seatCenter.get(id);
+      if (!seat) continue;
+      const pos = rig.participant.position;
+      const busy = !!this.actors.get(id)?.isBusy(this.clock);
+      let ix = 0;
+      let iz = 0;
+      if (id === holderId || id === incoming) {
+        const dx = seat.x - pos[0];
+        const dz = seat.z - pos[2];
+        const d = Math.hypot(dx, dz);
+        if (d > 0.12) {
+          const sp = Math.min(0.8, d / 1.1 + 0.15);
+          ix = (dx / d) * sp;
+          iz = (dz / d) * sp;
+        }
+      } else if (!busy) {
+        const dir = this.jogDir.get(id) ?? 1;
+        const a = Math.atan2(pos[2] - seat.z, pos[0] - seat.x) + dir * 0.8; // un punto un poco más adelante en el círculo
+        const dx = seat.x + Math.cos(a) * JOG_RADIUS - pos[0];
+        const dz = seat.z + Math.sin(a) * JOG_RADIUS - pos[2];
+        const d = Math.hypot(dx, dz) || 1;
+        ix = (dx / d) * JOG_SPEED;
+        iz = (dz / d) * JOG_SPEED;
+      }
+      rig.scriptedIntent = { x: ix, z: iz };
+    }
+  }
+
+  /** Aplica rebote, orientación hacia el orbe e inclinaciones a cada personaje (después de la física). */
+  private animateActors(dt: number): void {
+    const holderId = this.circuit.holderId;
+    const energy = this.energy.ratio;
+        for (const [id, rig] of this.arenaRuntime.rigs) {
+      const actor = this.actors.get(id);
+      if (!actor) continue;
+      const root = rig.root;
+      // corriendo mira hacia donde va; parado (quien tiene el orbe) mira al centro del escenario
+      const intent = rig.scriptedIntent;
+      const moving = !!intent && Math.hypot(intent.x, intent.z) > 0.05;
+      const desired = moving ? rig.participant.heading : Math.atan2(-root.position.x, -root.position.z);
+      let yaw = this.baseYaw.get(id) ?? desired;
+      let diff = desired - yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      yaw += diff * (1 - Math.exp(-dt * (moving ? 16 : 9)));
+      this.baseYaw.set(id, yaw);
+
+      const pose = actor.pose(this.clock, energy, id === holderId && this.orb.visible, moving);
+      root.position.x += pose.dx;
+      root.position.z += pose.dz;
+      root.position.y += pose.y;
+      root.rotation.set(pose.leanX, yaw + pose.spin, pose.leanZ);
+      root.scale.set(pose.scaleXZ * CHAR_SCALE, pose.scaleY * CHAR_SCALE, pose.scaleXZ * CHAR_SCALE);
+
+      if (id !== holderId && energy > 0.7 && this.phase !== "roundBreak") rig.character.showExpression("surprised", 0.3);
+
+    }
+
+    // chispas de colores sobre las plataformas y estela del orbe al volar
+    this.sparkTimer -= dt;
+    if (this.sparkTimer <= 0) {
+      this.sparkTimer = 0.28;
+      const who = this.ctx.participants[Math.floor(this.rand() * this.ctx.participants.length)];
+      const p = who.position;
+      this.bursts.emit(new THREE.Vector3(p[0] + (this.rand() - 0.5) * 2, 0.4, p[2] + (this.rand() - 0.5) * 2), this.seatColor(who.id), 2, 1.3, 0.45);
+    }
+    if (this.phase === "flight") {
+      this.trailTimer -= dt;
+      if (this.trailTimer <= 0) {
+        this.trailTimer = 0.035;
+        this.bursts.emit(this.orb.position.clone(), (this.orbCore.material as THREE.MeshStandardMaterial).color.getHex(), 2, 0.7, 0.55);
+      }
+    }
+    this.camShake = Math.max(0, this.camShake - dt * 1.7);
+    this.camPunch = Math.max(0, this.camPunch - dt * 1.3);
   }
 
   private setPhase(phase: Phase): void {
@@ -242,6 +371,7 @@ export class BajoPresion implements IMinigame {
     this.ctx.audio.orbCatch();
     holder.state = "deciding";
     this.arenaRuntime.rigs.get(id)?.character.setHoldingOrb(true);
+    if (!this.actors.get(id)?.isBusy(this.clock)) this.fx(id, "catch");
     gsap.fromTo(this.orb.scale, { x: 1.5, y: 0.7, z: 1.5 }, { x: 1, y: 1, z: 1, duration: 0.45, ease: "elastic.out(1, 0.5)" });
 
     this.situation = this.deck.draw();
@@ -294,10 +424,13 @@ export class BajoPresion implements IMinigame {
 
     const rig = this.arenaRuntime.rigs.get(holderId);
     if (correct) {
+      this.fx(holderId, "celebrate");
       rig?.character.triggerReaction("celebrate", 0.9);
       this.ctx.audio.feedbackGood();
       this.bursts.emit(this.orb.position.clone(), 0x8dff6a, 22, 3.5);
     } else {
+      this.fx(holderId, "fail");
+      this.camShake = Math.max(this.camShake, 0.25);
       rig?.character.triggerReaction("lose", 0.9);
       this.ctx.audio.feedbackBad();
     }
@@ -357,6 +490,13 @@ export class BajoPresion implements IMinigame {
       this.bursts.emit(this.orb.position.clone(), 0xffc83d, 40, 5, 1.2);
       this.arenaRuntime.rigs.get(responsibleId)?.character.triggerReaction("lose", 1.4);
       responsible.state = "losing";
+      this.fx(responsibleId, "knockback");
+      for (const other of this.actors.keys()) {
+        if (other === responsibleId) continue;
+        this.fx(other, "startle");
+      }
+      this.camShake = 1;
+      this.camPunch = 1;
       this.panel.showStatus(`💥 ¡El orbe explotó en manos de ${this.holderLabel(responsibleId)}! (${cfg.explosionExtra} extra)`);
       this.hud.showRivalPing(this.holderLabel(responsibleId), `${cfg.explosionExtra}`);
       this.orb.visible = false;
@@ -365,6 +505,11 @@ export class BajoPresion implements IMinigame {
       this.ctx.audio.victory();
       this.bursts.emit(this.orb.position.clone(), 0xbff6ff, 50, 4, 1.2);
       this.arenaRuntime.rigs.get(responsibleId)?.character.triggerReaction("celebrate", 1.6);
+      let n = 0;
+      for (const other of this.actors.keys()) {
+        this.fx(other, "celebrate", n++ * 0.12);
+      }
+      this.camPunch = 0.6;
       this.panel.showStatus(`✨ ¡El orbe se estabilizó! ${this.holderLabel(responsibleId)} lo enfrió (+${cfg.estabilizacionBono})`);
       this.hud.showRivalPing(this.holderLabel(responsibleId), `+${cfg.estabilizacionBono}`);
       this.calmUntil = this.clock + Config.bajoPresion.roundBreakSeconds;
@@ -388,10 +533,10 @@ export class BajoPresion implements IMinigame {
     const targetId = this.circuit.chooseNext();
     this.participant(fromId).state = "idle";
     this.arenaRuntime.rigs.get(fromId)?.character.triggerThrow();
+    this.fx(fromId, "launch");
     this.flight.from.copy(this.orb.position);
     this.flight.to.copy(this.holderAnchor(targetId));
     this.flight.target = targetId;
-    this.arenaRuntime.rigs.get(fromId)?.lookAt(this.flight.to);
     this.panel.showStatus(`El orbe viaja hacia ${this.holderLabel(targetId)}…`);
     this.ctx.audio.balloonPass();
     this.setPhase("flight");
@@ -403,7 +548,6 @@ export class BajoPresion implements IMinigame {
     this.orb.position.copy(this.flight.from).lerp(this.flight.to, e);
     this.orb.position.y += Math.sin(e * Math.PI) * 1.4;
     if (t >= 1) {
-      this.arenaRuntime.rigs.get(this.circuit.holderId)?.lookAt(new THREE.Vector3(0, 0, 0));
       this.circuit.arrive(this.flight.target);
       this.beginHolding();
     }
@@ -461,7 +605,9 @@ export class BajoPresion implements IMinigame {
 
     this.updateOrbVisuals(dt);
     this.bursts.update(dt);
+    this.driveMovement();
     this.arenaRuntime.update(dt);
+    this.animateActors(dt);
 
     this.hud.setRanking(
       [...this.ctx.participants]
