@@ -7,6 +7,7 @@ import type { CategoryId } from "./types";
 import { BODY_COLORS, EXTRA_ACCESSORIES, HEAD_ACCESSORIES, colorDef } from "../data/characters";
 import { Settings, type QualitySetting } from "./Settings";
 import { Config } from "./Config";
+import { isTouchDevice } from "../world/touch";
 import type { PlayerProfile } from "./Profile";
 import type { Appearance, MinigameId } from "./types";
 
@@ -44,8 +45,28 @@ function keyVisual(key: string): HTMLElement {
     ["1", "2", "3"].forEach((n) => row.appendChild(cap(n)));
     return row;
   }
-  if (key === "Mouse") return el("div", "key-badge mouse-icon", "🖱️");
+  if (key === "Mouse") return el("div", "key-badge", "Mouse");
   return el("div", "key-badge", key);
+}
+
+
+/** Controles equivalentes para celular (la pantalla táctil sustituye al teclado y al mouse). */
+function touchControlsFor(spec: InstructionsSpec): { key: string; label: string }[] {
+  switch (spec.id) {
+    case "bajo_presion":
+      return [{ key: "Toca", label: "Toca la respuesta que quieras elegir" }];
+    case "cazaenganos":
+      return [
+        { key: "Joystick", label: "Moverte (pulgar izquierdo)" },
+        { key: "Arrastra", label: "Mirar alrededor (pulgar derecho)" },
+        { key: "DISPARAR", label: "Disparar a la tarjeta que esté en el centro de la mira" }
+      ];
+    default:
+      return [
+        { key: "Joystick", label: "Moverte (pulgar izquierdo)" },
+        { key: "Arrastra", label: "Mirar alrededor (pulgar derecho)" }
+      ];
+  }
 }
 
 export interface InstructionsSpec {
@@ -344,7 +365,8 @@ export class UIManager {
       card.appendChild(rules);
 
       const controls = el("div", "instructions-controls");
-      for (const c of spec.controls) {
+      const controlList = isTouchDevice() ? touchControlsFor(spec) : spec.controls;
+      for (const c of controlList) {
         const chip = el("div", "control-chip");
         chip.appendChild(keyVisual(c.key));
         chip.appendChild(el("span", undefined, c.label));
@@ -415,7 +437,11 @@ export class UIManager {
     const streak = el("div", "hud-streak");
     hud.appendChild(streak);
 
-    const pointerHint = el("div", "pointer-hint", "WASD · Moverte   |   Mouse · Cámara (clic para capturar, Esc libera)");
+    const pointerHint = el(
+      "div",
+      "pointer-hint",
+      isTouchDevice() ? "Joystick: moverte  |  Arrastra a la derecha: mirar" : "WASD · Moverte   |   Mouse · Cámara (clic para capturar, Esc libera)"
+    );
     hud.appendChild(pointerHint);
 
     this.root.appendChild(hud);

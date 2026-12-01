@@ -1,3 +1,5 @@
+import { isTouchDevice } from "../world/touch";
+import { TouchControls } from "../world/TouchControls";
 import * as THREE from "three";
 import {
   EffectComposer,
@@ -84,6 +86,10 @@ export class GameManager {
 
     this.labelRenderer = new LabelRenderer(labelsContainer);
     this.input = new InputManager(canvas);
+    if (isTouchDevice()) {
+      this.input.attachTouch(new TouchControls(document.getElementById("app")!, this.input));
+      document.body.classList.add("touch-mode");
+    }
     NexoraDebug.setCameraAndRenderer(this.camera, this.renderer);
 
     this.ui.setLoadingProgress(0.55, "Armando el diorama…");

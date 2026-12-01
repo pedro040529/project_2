@@ -37,6 +37,16 @@ export class ArenaRuntime {
 
     this.cameraRig = new CameraRig(ctx.camera, ctx.input);
 
+    // al chocar fuerte, el personaje tropieza (se agacha un instante con cara de sorpresa); con pausa para no repetirse
+    const lastBump = new Map<string, number>();
+    this.physics.onBump(({ id, impact }) => {
+      const now = performance.now();
+      if (now - (lastBump.get(id) ?? -1e9) < 700) return;
+      lastBump.set(id, now);
+      this.rigs.get(id)?.character.triggerReaction("pickup", 0.45, "sad");
+      void impact;
+    });
+
     const spawnAngles = [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2];
     ctx.participants.forEach((p, i) => {
       const rig = this.createRig(p);
@@ -113,6 +123,7 @@ export class ArenaRuntime {
 
   dispose(): void {
     this.ctx.input.exitPointerLock();
+    this.ctx.input.setTouchLayout("none");
     for (const rig of this.rigs.values()) rig.dispose();
     this.physics.dispose();
     this.ctx.scene.remove(this.group);

@@ -56,3 +56,9 @@ También se corrigió un fallo previo del podio que omitía participantes cuando
 - Nuevo orden obligatorio: Bajo Presión → Cazaengaños → Atrapa o evita (`Config.match.minigameOrder`; el número de desafío lo asigna MatchManager).
 - Cazaengaños: la mira ahora sigue al cursor (antes estaba fija al centro mientras el disparo iba al cursor), se pone amarilla y agranda la publicación al apuntarla, mayor ayuda de puntería, los disparos sin objetivo impactan en el suelo con destello y pista.
 - Racha visible (🔥) en Bajo Presión y Cazaengaños; es solo visual, no cambia los puntos.
+
+## Móvil, física y duración (diciembre)
+- Duración de los tres desafíos reducida a 1 minuto (`Config`). Bajo Presión mantiene 15 s por decisión (requisito del documento); se acortaron las pausas de los bots y los avisos de oleada.
+- Controles táctiles (`TouchControls`): joystick flotante, giro de cámara arrastrando y botón de disparo; el personaje se orienta hacia donde mira la cámara. Interfaz adaptada a celular horizontal y vertical (HUD compacto, tarjetas con desplazamiento, panel de preguntas al costado en horizontal, encuadre de menús en vertical).
+- Física de los personajes: arranque y frenado progresivos, rebote entre personajes, deslizamiento por el borde del escenario y reacción de tropiezo al chocar fuerte (`PhysicsWorld`, `Config.physics`).
+- QR de acceso y cartel en `docs/qr/`.

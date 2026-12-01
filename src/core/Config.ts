@@ -14,7 +14,7 @@ export const Config = {
   },
 
   atrapaOEvita: {
-    durationSeconds: 90,
+    durationSeconds: 60,
     // recompensas (mensajes) simultáneas en la plaza
     simultaneous: 14,
     minSpawnDistance: 3.2,
@@ -25,7 +25,7 @@ export const Config = {
   },
 
   cazaenganos: {
-    durationSeconds: 90,
+    durationSeconds: 60,
     targetsOnScreen: 8,
     points: { correcta: 100, incorrecta: -50 },
     respawnCooldown: 3.2,
@@ -33,12 +33,12 @@ export const Config = {
     shotCooldownSeconds: 0.45,
     // progreso (0..1) de la ronda al que arranca cada oleada y cuánto dura
     waveAtProgress: [0.3, 0.6, 0.85],
-    waveSeconds: 9
+    waveSeconds: 6
   },
 
   bajoPresion: {
     // Duración aproximada de la partida (el orbe NO tiene cronómetro propio: explota por energía).
-    durationSeconds: 180,
+    durationSeconds: 60,
     // Energía del orbe, en porcentaje. Valores iniciales: deben probarse y ajustarse.
     initialEnergy: 40,
     energyOnCorrect: -10,
@@ -46,9 +46,9 @@ export const Config = {
     energyOnTimeout: 25,
     decisionSeconds: 15,
     // pausa para leer el feedback tras responder el humano; los bots pasan casi de inmediato
-    feedbackSeconds: 2.6,
+    feedbackSeconds: 2.2,
     npcFeedbackSeconds: 0.9,
-    npcThinkSeconds: { min: 2.2, max: 6 },
+    npcThinkSeconds: { min: 1.6, max: 4 },
     flightSeconds: 0.55,
     // pausa tras explotar o estabilizarse, antes de que reaparezca un orbe nuevo
     roundBreakSeconds: 2.4,
@@ -88,6 +88,14 @@ export const Config = {
     moveSpeed: 7.2,
     turnSmoothing: 12,
     acceleration: 22
+  },
+
+  // Física de los personajes: arranque y frenado progresivos (u/s²) y choques.
+  physics: {
+    acceleration: 44, // llega a la velocidad máxima en ~0,17 s
+    braking: 56,
+    // un choque más fuerte que esto (u/s) hace tropezar al personaje
+    bumpImpactSpeed: 3.2
   },
 
   results: {

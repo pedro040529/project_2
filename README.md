@@ -62,6 +62,12 @@ node scripts/perf-fps.mjs        # FPS del menú y del primer desafío
 | Clic | Disparar (Cazaengaños) |
 | `1` `2` `3` | Elegir respuesta (Bajo Presión) |
 
+**En celular** (pantalla táctil, mejor en horizontal) los controles salen en pantalla: joystick a la izquierda para moverse, arrastrar con el dedo a la derecha para mirar, botón **DISPARAR** en Cazaengaños y tocar la respuesta en Bajo Presión. Para probarlo en un computador: `?touch=1`.
+
+**Duración:** cada desafío dura **1 minuto**. En Bajo Presión cada decisión sigue teniendo 15 s.
+
+**QR de acceso:** en [docs/qr/](docs/qr/) están el QR (`qr-nexora.png` / `.svg`) y un cartel listo para proyectar o imprimir (`cartel-qr-nexora.png`). Apuntan a https://nexora-game-project.vercel.app.
+
 ## Reglas de puntuación
 
 - **Atrapa o evita** y **Cazaengaños**: +100 por la acción correcta, −50 por la incorrecta; dejar pasar un mensaje no cuesta nada.

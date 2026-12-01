@@ -66,7 +66,7 @@ export class CharacterRig {
     this.controller.update(dt);
     const { x, z } = this.movementLocked ? { x: 0, z: 0 } : this.controller.moveIntent;
     const speedScale = this.controller.kind === "ai" ? 1 : 1;
-    this.physics.driveVelocity(this.participant.id, x, z, this.maxSpeed * speedScale);
+    this.physics.driveVelocity(this.participant.id, x, z, this.maxSpeed * speedScale, dt);
     void speedScale;
   }
 

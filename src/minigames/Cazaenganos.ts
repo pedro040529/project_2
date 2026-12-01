@@ -138,7 +138,7 @@ export class Cazaenganos implements IMinigame {
     this.hud.showCrosshair(true);
     // Tercera persona: el primer clic captura el mouse; después el mouse gira la cámara (y al personaje)
     // y la mira queda en el centro de la pantalla.
-    this.hud.showEventBanner("Haz clic en la pantalla para controlar la cámara con el mouse", 4500);
+    if (!this.ctx.input.touchMode) this.hud.showEventBanner("Haz clic en la pantalla para controlar la cámara con el mouse", 4500);
 
     // Blaster de juguete en la mano de los 4 — antes disparaban "de la nada".
     for (const rig of this.arenaRuntime.rigs.values()) {
@@ -258,6 +258,7 @@ export class Cazaenganos implements IMinigame {
     // Estilo shooter en tercera persona: se captura el mouse al empezar (aprovecha el clic de "Listo");
     // si el navegador no lo permite, el primer clic en la pantalla lo captura.
     this.ctx.input.requestPointerLock();
+    this.ctx.input.setTouchLayout("move-fire"); // celular: joystick + arrastrar para mirar + botón de disparo
     this.ctx.audio.playMinigameMusic(() => this.musicIntensity());
   }
 
@@ -375,7 +376,9 @@ export class Cazaenganos implements IMinigame {
     const target = this.findTarget(human.getAimRay(this.ctx.camera));
     const c = this.cursorClient();
     this.hud.aimCrosshair(c.x, c.y, !!target);
-    this.hud.showPointerHint(this.ctx.input.pointerLocked
+    this.hud.showPointerHint(this.ctx.input.touchMode
+      ? "Apunta con el centro de la pantalla (se pone amarilla sobre una tarjeta) y pulsa DISPARAR"
+      : this.ctx.input.pointerLocked
       ? "Mueve el mouse para mirar · clic para disparar (mira amarilla = hay una tarjeta) · WASD: moverte · Esc: soltar el mouse"
       : "Haz clic en la pantalla para activar la cámara con el mouse");
     if (target !== this.hovered) {

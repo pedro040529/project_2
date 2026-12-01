@@ -124,6 +124,12 @@ export class LobbyStage extends BaseStage {
       this.nextWave = 5 + Math.random() * 2;
     }
     const sway = Math.sin(this.t * 0.25) * 0.5;
+    if (this.camera.aspect < 1) {
+      // celular en vertical: el menú ocupa la mitad inferior; el Guardián queda centrado en la mitad superior
+      this.camera.position.set(sway * 0.5, 2.4, 11);
+      this.camera.lookAt(0, -0.6, 0);
+      return;
+    }
     this.camera.position.set(1.8 + sway, 2.1, 7.6);
     this.camera.lookAt(-0.6, 1.5, 0);
   }
@@ -170,6 +176,11 @@ export class CustomizeStage extends BaseStage {
     this.spinBoost *= Math.exp(-dt * 3);
     this.heading += dt * (0.45 + this.spinBoost);
     this.hero.setHeading(this.heading);
+    if (this.camera.aspect < 1) {
+      this.camera.position.set(0, 2.0, 9.8);
+      this.camera.lookAt(0, -1.1, 0);
+      return;
+    }
     this.camera.position.set(1.2, 2.2, 6.2);
     this.camera.lookAt(-0.9, 1.7, 0);
   }

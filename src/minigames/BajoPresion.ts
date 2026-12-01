@@ -116,8 +116,10 @@ export class BajoPresion implements IMinigame {
       const halfH = dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
       const halfW = halfH * aspect;
       // Zona libre para el escenario: en pantallas anchas el panel va a la derecha; en estrechas, abajo.
-      const wide = w >= 1000;
-      const panelW = wide ? Math.min(640, Math.max(470, w * 0.36)) + 20 : 0;
+      // ancho: panel a la derecha (pantallas grandes o celular apaisado); estrecho: panel abajo
+      const wide = w >= 1000 || (aspect > 1.5 && w >= 640);
+      const measured = document.querySelector(".decision-panel")?.getBoundingClientRect().width;
+      const panelW = wide ? (measured && measured > 100 ? measured : Math.min(640, Math.max(470, w * 0.36))) + 20 : 0;
       const freeW = (w - panelW) / w;
       const freeH = wide ? 1 : 0.5;
       // Alejar lo necesario para que el disco (≈26 u) quepa en la zona libre.

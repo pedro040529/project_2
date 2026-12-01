@@ -12,6 +12,10 @@
  * El pointer lock se mantiene disponible como mejora opcional (algunos
  * navegadores/usuarios lo prefieren), pero nunca es requerido para jugar.
  */
+
+
+import type { TouchLayout } from "./touch";
+
 export class InputManager {
   private keys = new Set<string>();
   private mouseDX = 0;
@@ -26,6 +30,10 @@ export class InputManager {
   /** Si es false, el primer clic NO captura el mouse: cuenta como clic normal (minijuegos que apuntan o responden con el cursor). */
   captureOnClick = true;
   private el: HTMLElement;
+  /** true en celulares: los controles son en pantalla y se ignoran los eventos de mouse "emulados" tras un toque. */
+  touchMode = false;
+  private touchAxes = { x: 0, y: 0 };
+  private touchUi: { setLayout(layout: TouchLayout): void } | null = null;
 
   onPointerLockChange: ((locked: boolean) => void) | null = null;
 
@@ -74,6 +82,7 @@ export class InputManager {
   };
 
   private handleMouseMove = (e: MouseEvent) => {
+    if (this.touchMode) return;
     // Delta relativo — funciona con o sin pointer lock (movementX/Y siempre
     // existe en un mousemove normal); se usa para el giro opcional de cámara.
     if (this._pointerLocked || (e.buttons & 2) !== 0) {
@@ -95,6 +104,7 @@ export class InputManager {
   private handleContextMenu = (e: Event) => e.preventDefault();
 
   private handleMouseDown = (e: MouseEvent) => {
+    if (this.touchMode) return;
     // El primer clic sobre la escena captura el mouse: desde ahí la cámara
     // sigue el movimiento del mouse sin mantener ningún botón. Ese clic solo
     // captura (no cuenta como disparo/pase). Esc devuelve el cursor.
@@ -112,6 +122,7 @@ export class InputManager {
 
   /** Pointer lock es un EXTRA opcional — nunca se pide automáticamente. */
   requestPointerLock(): void {
+    if (this.touchMode) return;
     const result = this.el.requestPointerLock?.();
     if (result && typeof (result as Promise<void>).catch === "function") {
       (result as Promise<void>).catch(() => {
@@ -132,8 +143,36 @@ export class InputManager {
     return this.keys.has(code);
   }
 
-  /** Vector de movimiento crudo WASD/flechas en espacio de pantalla: x=derecha, y=adelante. */
+  // ---------- controles táctiles ----------
+
+  /** Conecta la capa de controles en pantalla (la crea GameManager en dispositivos táctiles). */
+  attachTouch(ui: { setLayout(layout: TouchLayout): void }): void {
+    this.touchUi = ui;
+    this.touchMode = true;
+  }
+
+  /** Cada minijuego pide los controles que necesita (y "none" al terminar). */
+  setTouchLayout(layout: TouchLayout): void {
+    this.touchUi?.setLayout(layout);
+    if (layout === "none") this.touchAxes = { x: 0, y: 0 };
+  }
+
+  setTouchAxes(x: number, y: number): void {
+    this.touchAxes = { x, y };
+  }
+
+  addTouchLook(dx: number, dy: number): void {
+    this.mouseDX += dx;
+    this.mouseDY += dy;
+  }
+
+  pressTouchFire(): void {
+    this.clickPending = true;
+  }
+
+  /** Vector de movimiento: teclado (WASD/flechas) o joystick en pantalla; x=derecha, y=adelante. */
   readMoveAxes(): { x: number; y: number } {
+    if (this.touchAxes.x !== 0 || this.touchAxes.y !== 0) return { ...this.touchAxes };
     let x = 0;
     let y = 0;
     if (this.isDown("KeyW") || this.isDown("ArrowUp")) y += 1;

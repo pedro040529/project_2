@@ -36,7 +36,11 @@ export class HumanController implements IController {
     const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const right = new THREE.Vector3(Math.sin(yaw - Math.PI / 2), 0, Math.cos(yaw - Math.PI / 2));
     const dir = forward.multiplyScalar(axes.y).add(right.multiplyScalar(axes.x));
-    if (dir.lengthSq() > 0) dir.normalize();
+    if (dir.lengthSq() > 0) {
+      // el teclado da siempre velocidad completa; el joystick, proporcional a cuánto se inclina
+      const mag = Math.min(1, Math.hypot(axes.x, axes.y));
+      dir.normalize().multiplyScalar(mag);
+    }
     this.moveIntent.x = dir.x;
     this.moveIntent.z = dir.z;
   }

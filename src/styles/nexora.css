@@ -938,8 +938,8 @@ body {
   }
 }
 
-/* En pantallas anchas, las preguntas de Bajo Presión van en una columna a la derecha y el escenario queda visible */
-@media (min-width: 1000px) {
+/* En pantallas anchas (o apaisadas, como un celular de lado), las preguntas de Bajo Presión van en una columna a la derecha y el escenario queda visible */
+@media (min-width: 1000px), (min-aspect-ratio: 3/2) and (min-width: 640px) {
   .decision-panel {
     left: auto;
     right: 20px;
@@ -992,7 +992,7 @@ body {
 .decision-feedback { font-size: clamp(15px, 1.15vw, 18px); padding: 12px 18px; }
 .decision-panel .charge-meter-track { height: 18px; }
 .decision-panel .charge-caption { font-size: 14px; letter-spacing: .8px; font-weight: 800; }
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-aspect-ratio: 3/2) and (min-width: 640px) {
   .decision-panel {
     width: clamp(470px, 36vw, 640px);
     top: 150px;
@@ -1003,9 +1003,178 @@ body {
 }
 
 /* Pantallas estrechas: el panel va abajo, ocupa el ancho y no tapa toda la escena */
-@media (max-width: 999px) {
+@media (max-width: 999px) and (max-aspect-ratio: 3/2), (max-width: 639px) {
   .decision-panel { width: min(640px, 94vw); max-height: 52vh; overflow-y: auto; bottom: 10px; }
   .decision-situation { font-size: clamp(15px, 3.6vw, 20px); padding: 10px 14px; }
   .decision-btn { font-size: clamp(14px, 3.4vw, 18px); padding: 10px 12px; }
   .decision-btn .keycap { width: 30px; height: 30px; font-size: 15px; }
 }
+
+/* ============ Móvil y controles en pantalla ============ */
+html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+#app { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+#scene, #labels { touch-action: none; }
+
+.touch-layer { position: absolute; inset: 0; z-index: 8; pointer-events: none; touch-action: none; }
+.touch-zone { position: absolute; bottom: 0; pointer-events: auto; touch-action: none; }
+.touch-look-zone { right: 0; top: 0; width: 56%; }
+.touch-stick-zone { left: 0; top: 22%; width: 44%; }
+
+/* joystick: un anillo guía fijo y, al tocar, la base aparece donde pones el pulgar */
+.touch-stick-zone::before {
+  content: "";
+  position: absolute;
+  left: max(76px, 14%);
+  bottom: max(64px, 14%);
+  width: 108px; height: 108px;
+  transform: translate(-50%, 50%);
+  border: 3px dashed rgba(255, 255, 255, .45);
+  border-radius: 50%;
+  background: rgba(10, 14, 48, .22);
+}
+.touch-stick-zone:has(.touch-stick-base.active)::before { display: none; }
+.touch-stick-base {
+  position: absolute;
+  display: none;
+  width: 116px; height: 116px;
+  transform: translate(-50%, -50%);
+  border: 3px solid rgba(255, 255, 255, .7);
+  border-radius: 50%;
+  background: rgba(10, 14, 48, .4);
+  box-shadow: 0 0 18px rgba(57, 225, 255, .45);
+}
+.touch-stick-base.active { display: block; }
+.touch-stick-thumb {
+  position: absolute; left: 50%; top: 50%;
+  width: 56px; height: 56px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #8be9ff);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .5);
+}
+
+.touch-fire {
+  position: absolute;
+  right: max(26px, env(safe-area-inset-right));
+  bottom: max(34px, env(safe-area-inset-bottom));
+  width: 104px; height: 104px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: radial-gradient(circle at 35% 30%, #ffb35c, #ff5c3a);
+  color: #fff;
+  font: 800 13px/1.1 var(--font-display, "Baloo 2", sans-serif);
+  letter-spacing: .6px;
+  align-items: center; justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .55), 0 0 0 4px rgba(10, 14, 48, .35);
+  pointer-events: auto; touch-action: none;
+}
+.touch-fire.pressed { transform: scale(.92); filter: brightness(1.2); }
+
+.touch-hint {
+  position: absolute; left: 50%; top: 20%;
+  transform: translateX(-50%);
+  padding: 10px 18px; max-width: 88vw;
+  border-radius: 999px;
+  background: rgba(10, 14, 48, .92); border: 2px solid var(--nx-gold, #ffc83d);
+  color: #fff; font-weight: 800; font-size: 15px; text-align: center;
+  opacity: 0; transition: opacity .25s; pointer-events: none;
+}
+.touch-hint.show { opacity: 1; }
+
+/* ===== Pantallas bajas (celular apaisado) ===== */
+@media (max-height: 560px) {
+  .lobby-card, .customize-card, .instructions-card, .results-panel, .settings-card {
+    max-height: calc(100dvh - 12px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .lobby-card::-webkit-scrollbar, .customize-card::-webkit-scrollbar, .instructions-card::-webkit-scrollbar,
+  .results-panel::-webkit-scrollbar, .settings-card::-webkit-scrollbar { display: none; }
+
+  .lobby-card { padding: 14px 20px; gap: 8px; width: min(500px, 70vw); }
+  .lobby-eyebrow, .lobby-sub { display: none; }
+  .lobby-title { font-size: 34px; letter-spacing: 2px; }
+  .route-step { padding: 3px 8px; font-size: 12px; }
+  .nickname-input { padding: 8px 12px; font-size: 15px; }
+  .btn.big { font-size: 17px; padding: 9px 16px; }
+  .btn { padding-top: 8px; padding-bottom: 8px; }
+
+  .customize-card { padding: 12px 16px; gap: 8px; width: min(440px, 62vw); }
+  .custom-group { gap: 4px; }
+  .chip-btn { padding: 5px 10px; font-size: 12.5px; }
+
+  .instructions-card { padding: 12px 18px; gap: 6px; width: min(640px, 92vw); }
+  .instructions-title { font-size: 24px; }
+  .instructions-goal { font-size: 12.5px; line-height: 1.35; }
+  .rule-chip { padding: 6px 8px; }
+  .rule-points { font-size: 18px; }
+  .rule-text { font-size: 11.5px; }
+
+  .results-panel { padding: 10px 16px; gap: 6px; }
+  .results-title { font-size: 22px; }
+  .rank-row { padding: 4px 8px; font-size: 12px; }
+
+  /* HUD compacto */
+  .hud-top { top: 6px; gap: 8px; }
+  .hud-timer { font-size: 19px; padding: 3px 10px; min-width: 76px; }
+  .hud-timer::before { font-size: 7px; }
+  .hud-objective { font-size: 11px; padding: 5px 10px; max-width: 34vw; line-height: 1.25; }
+  .hud-ranking { top: 6px; right: 8px; padding: 5px 7px; min-width: 128px; gap: 2px; }
+  .hud-ranking-row { font-size: 11px; padding: 2px 6px; }
+  .hud-event-banner { font-size: 12px; padding: 6px 12px; }
+  .pointer-hint { font-size: 11px; padding: 5px 12px; bottom: 6px; max-width: 56vw; }
+  .rival-ping { font-size: 11px; padding: 3px 8px; }
+
+  /* panel de preguntas más pequeño */
+  .decision-sender { font-size: 11px; padding: 2px 10px; }
+  .decision-situation { font-size: clamp(12px, 3.6vh, 16px); padding: 8px 12px; }
+  .decision-btn { font-size: clamp(11.5px, 3.2vh, 15px); padding: 7px 10px; gap: 8px; border-radius: 12px; }
+  .decision-btn .keycap { width: 24px; height: 24px; font-size: 13px; }
+  .decision-feedback { font-size: 11.5px; padding: 6px 10px; }
+  .decision-panel .charge-meter-track { height: 11px; }
+  .decision-panel .charge-caption { font-size: 10px; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 3/2) and (min-width: 640px) {
+  .decision-panel { width: clamp(300px, 44vw, 520px); top: 112px; gap: 6px; max-height: calc(100vh - 120px); }
+}
+
+/* en celular el botón de sonido va arriba a la izquierda para no pisar el joystick ni el botón de disparo */
+.touch-mode .corner-controls { top: 8px; left: 8px; bottom: auto; right: auto; }
+.touch-mode .icon-btn { width: 34px; height: 34px; font-size: 16px; }
+
+/* tarjetas de texto del mundo (Cazaengaños, Atrapa o evita): más pequeñas en pantallas pequeñas */
+@media (max-height: 560px) {
+  .world-label { width: 150px; max-width: 150px; font-size: 10.5px; line-height: 1.25; padding: 4px 7px; border-radius: 10px; }
+  .world-label .label-tag { font-size: 8.5px; margin-bottom: 1px; }
+}
+@media (max-width: 520px) {
+  .world-label { width: 140px; max-width: 140px; font-size: 10.5px; padding: 4px 7px; }
+}
+
+/* con los controles táctiles activos en pantalla baja, el objetivo ya se explicó antes de empezar: se oculta para dejar sitio a las tarjetas */
+@media (max-height: 560px) {
+  #app:has(.touch-layer[style*="block"]) .hud-objective { display: none; }
+}
+
+/* ===== Celular en vertical ===== */
+@media (max-width: 520px) {
+  .lobby-card, .customize-card, .instructions-card, .results-panel, .settings-card {
+    max-height: calc(100dvh - 12px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .lobby-card::-webkit-scrollbar, .customize-card::-webkit-scrollbar, .instructions-card::-webkit-scrollbar,
+  .results-panel::-webkit-scrollbar, .settings-card::-webkit-scrollbar { display: none; }
+  .lobby-route { flex-wrap: wrap; row-gap: 6px; }
+  .route-arrow { display: none; }
+  .rank-row { grid-template-columns: 30px minmax(58px, 1.4fr) repeat(calc(var(--cols) - 2), minmax(44px, 1fr)); gap: 4px; padding: 6px 8px; font-size: 12px; }
+  .rank-head { font-size: 9px; letter-spacing: .4px; }
+  .rank-total { font-size: 14px; }
+  .instructions-title { font-size: 28px; }
+  .instructions-rules { gap: 6px; }
+  /* HUD de partida apilado: se oculta el objetivo (ya se explicó) y el aviso de abajo sube para no tapar el botón de disparo */
+  #app:has(.touch-layer[style*="block"]) .hud-objective { display: none; }
+  .touch-mode .pointer-hint { bottom: 150px; max-width: 70vw; }
+  .hud-top { top: 8px; }
+}
+@media (max-width: 520px) { .touch-mode .corner-controls { top: 176px; left: 10px; } }

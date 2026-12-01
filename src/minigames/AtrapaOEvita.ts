@@ -153,6 +153,7 @@ export class AtrapaOEvita implements IMinigame {
     // Estilo shooter en tercera persona: se captura el mouse al empezar (aprovecha el clic de "Listo");
     // si el navegador no lo permite, el primer clic en la pantalla lo captura.
     this.ctx.input.requestPointerLock();
+    this.ctx.input.setTouchLayout("move"); // celular: joystick + arrastrar para mirar
     this.ctx.audio.playMinigameMusic(() => this.musicIntensity());
   }
 
