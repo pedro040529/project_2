@@ -558,13 +558,21 @@ export class GuardianCharacter {
     if (state === "deciding") {
       this.head.rotation.z = Math.sin(this.bobPhase * 0.8) * 0.18;
       this.head.rotation.x = 0.06;
+      if (this.ambientStyle !== null) {
+        // leyendo con calma pero sin quedarse clavado: cambia el peso de un pie al otro y mira de lado a lado
+        const w = Math.sin(this.ambientT * 2.4);
+        this.legL.rotation.x = w * 0.2;
+        this.legR.rotation.x = -w * 0.2;
+        this.hips.rotation.z = w * 0.06;
+        this.head.rotation.y = Math.sin(this.ambientT * 1.1) * 0.25;
+      }
       this.armL.rotation.x = 0.15;
       this.armR.rotation.x = this.armed ? -1.2 : 0.15;
       return;
     }
 
     // baile en el sitio (no se desplaza): 4 pasos que van rotando cada pocos segundos
-    if (this.ambientStyle !== null && speed01 < 0.05) {
+    if (this.ambientStyle !== null && speed01 < 0.05 && !this.armed) {
       const k = this.ambientIntensity;
       const t = this.ambientT;
       const ph = t * (5 + k * 5);

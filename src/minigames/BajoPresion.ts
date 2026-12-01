@@ -74,6 +74,9 @@ export class BajoPresion implements IMinigame {
   private answered = false;
   private gate = new AnswerGate(0.4);
   private streak = 0;
+  /** el jugador pulsó "Entendido" tras leer la explicación */
+  private continueRequested = false;
+  private lastHumanCorrect = true;
   // --- vida del escenario (ver PartyFx) ---
   private actors = new Map<string, PartyActor>();
   private baseYaw = new Map<string, number>();
@@ -308,8 +311,8 @@ export class BajoPresion implements IMinigame {
     if (this.phase === "flight") {
       this.trailTimer -= dt;
       if (this.trailTimer <= 0) {
-        this.trailTimer = 0.035;
-        this.bursts.emit(this.orb.position.clone(), (this.orbCore.material as THREE.MeshStandardMaterial).color.getHex(), 2, 0.7, 0.55);
+        this.trailTimer = 0.06;
+        this.bursts.emit(this.orb.position.clone(), (this.orbCore.material as THREE.MeshStandardMaterial).color.getHex(), 1, 0.7, 0.55);
       }
     }
     this.camShake = Math.max(0, this.camShake - dt * 1.7);
@@ -400,7 +403,13 @@ export class BajoPresion implements IMinigame {
 
     if (isHuman) {
       const head = index === null ? "⏱ Se acabó el tiempo" : correct ? "✔ Correcto" : "✖ Incorrecto";
-      this.panel.reveal(correctIndex, index, `${head} (${fmt(points)}) · ${feedbackFor(sit.categoria, correct)}`);
+      // al fallar se muestra cuál era la mejor opción y por qué: el niño tiene que poder entenderlo
+      const best = correct ? "" : `\nLa mejor opción era: «${sit.opciones[correctIndex].texto}»`;
+      this.continueRequested = false;
+      this.lastHumanCorrect = correct;
+      this.panel.reveal(correctIndex, index, `${head} (${fmt(points)})${best}\n${feedbackFor(sit.categoria, correct)}`, () => {
+        this.continueRequested = true;
+      });
       this.panel.setTimeLeft(null);
     } else {
       this.panel.showStatus(`${holder.name} ${correct ? "acertó" : "falló"} (${fmt(points)})`);
@@ -519,11 +528,13 @@ export class BajoPresion implements IMinigame {
   update(dt: number): void {
     if (!this.started || this.finished) return;
     this.clock += dt;
-    this.timeRemaining -= dt;
+    const isHumanTurn = this.circuit.holderId === "human";
+    // mientras el jugador lee la explicación, el reloj de la partida y el orbe esperan
+    const reading = this.phase === "feedback" && isHumanTurn;
+    if (!reading) this.timeRemaining -= dt;
     this.hud.setTimer(this.timeRemaining);
     this.phaseT += dt;
     this.gate.tick(dt);
-    const isHumanTurn = this.circuit.holderId === "human";
     // fuera de tu turno, cualquier tecla o clic se descarta (no queda en cola para la próxima pregunta)
     if (!(this.phase === "holding" && isHumanTurn)) this.arenaRuntime.getHumanController()?.clearPending();
 
@@ -542,8 +553,13 @@ export class BajoPresion implements IMinigame {
         }
         break;
       case "feedback": {
-        const wait = isHumanTurn ? Config.bajoPresion.feedbackSeconds : Config.bajoPresion.npcFeedbackSeconds;
-        if (this.phaseT >= wait) this.feedbackDone();
+        if (isHumanTurn) {
+          // espera a "Entendido"; si acertó se sigue solo tras unos segundos; si no hay respuesta (jugador ausente), también
+          const auto = this.lastHumanCorrect ? Config.bajoPresion.feedbackSeconds : 24;
+          if (this.continueRequested || this.phaseT >= auto) this.feedbackDone();
+        } else if (this.phaseT >= Config.bajoPresion.npcFeedbackSeconds) {
+          this.feedbackDone();
+        }
         break;
       }
       case "flight":

@@ -146,6 +146,8 @@ export class Cazaenganos implements IMinigame {
     }
 
     this.deck = this.ctx.scenarios.cazaDeck();
+    // los bots cambian el peso de pie mientras leen (en vez de quedarse clavados)
+    this.arenaRuntime.getAIControllers().forEach(({ rig }, i) => rig.character.setAmbient(i, 0.3));
 
     const radius = this.arenaRuntime.arena.radius * 0.7;
     for (let i = 0; i < Config.cazaenganos.targetsOnScreen; i++) {
@@ -449,10 +451,10 @@ export class Cazaenganos implements IMinigame {
           this.pendingAiShots = this.pendingAiShots.filter(s => s !== pending);
           participant.state = "idle";
           controller.setTarget(null);
-          this.aiTimers.set(participant.id, 2 + this.rand() * 2);
+          this.aiTimers.set(participant.id, 0.8 + this.rand() * 1.2);
           continue;
         }
-        controller.setTarget(new THREE.Vector3(...participant.position), 0.8);
+        controller.setTarget(this.readingSpot(participant.position, slot.position), 0.8);
         rig.faceTarget(slot.position);
         pending.timeLeft -= dt;
         if (pending.timeLeft <= 0 && slot.age >= 7) {
@@ -462,7 +464,7 @@ export class Cazaenganos implements IMinigame {
           this.pendingAiShots = this.pendingAiShots.filter(s => s !== pending);
           participant.state = "idle";
           controller.setTarget(null);
-          this.aiTimers.set(participant.id, 2.5 + this.rand() * 2.5);
+          this.aiTimers.set(participant.id, 1.2 + this.rand() * 1.3);
         }
         continue;
       }
@@ -479,8 +481,18 @@ export class Cazaenganos implements IMinigame {
       this.pendingAiShots.push({ participantId: participant.id, slotIndex: this.slots.indexOf(chosen), instanceId: chosen.instanceId,
         timeLeft: Math.max(4, words / 4) + traits.reactionTime + this.rand() * 1.5 });
       participant.state = "deciding";
-      controller.setTarget(pos, 0.8);
+      controller.setTarget(this.readingSpot(participant.position, chosen.position), 0.8);
     }
+  }
+
+  /** Punto desde el que un bot lee una tarjeta: se acerca hasta ~6 unidades de ella (si ya está cerca, se queda). */
+  private readingSpot(from: ArrayLike<number>, card: THREE.Vector3): THREE.Vector3 {
+    const READ_DISTANCE = 6;
+    const pos = new THREE.Vector3(from[0], 0, from[2]);
+    const dir = new THREE.Vector3(card.x - pos.x, 0, card.z - pos.z);
+    const d = dir.length();
+    if (d <= READ_DISTANCE || d === 0) return pos;
+    return pos.addScaledVector(dir.normalize(), d - READ_DISTANCE);
   }
 
   /** Oleadas: tres momentos de mayor intensidad en los que los objetivos reaparecen mucho más rápido. */

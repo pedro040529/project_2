@@ -13,22 +13,27 @@ export class AIController implements IController {
   readonly moveIntent: MoveIntent = { x: 0, z: 0 };
 
   private target: THREE.Vector3 | null = null;
-  private wanderTarget = new THREE.Vector3();
-  private wanderTimer = 0;
   private arrivalRadius = 0.5;
 
   constructor(
     readonly traits: NpcTraits,
     private getPosition: () => THREE.Vector3,
     private arenaRadius: number
-  ) {
-    this.pickWanderPoint();
-  }
+  ) {}
 
-  /** El minijuego fija (o limpia con null) hacia dónde quiere que corra el NPC. */
+  /**
+   * El minijuego fija (o limpia con null) hacia dónde quiere que corra el NPC. Sin objetivo el NPC se queda
+   * quieto: antes deambulaba a puntos al azar y parecía correr hacia la nada.
+   */
   setTarget(point: THREE.Vector3 | null, arrivalRadius = 0.5): void {
     this.target = point;
     this.arrivalRadius = arrivalRadius;
+    // nunca fuera del escenario
+    if (this.target) {
+      const max = this.arenaRadius - 1;
+      const r = Math.hypot(this.target.x, this.target.z);
+      if (r > max) this.target = new THREE.Vector3((this.target.x / r) * max, this.target.y, (this.target.z / r) * max);
+    }
   }
 
   hasTarget(): boolean {
@@ -44,32 +49,13 @@ export class AIController implements IController {
     return this.distanceToTarget() <= this.arrivalRadius;
   }
 
-  private pickWanderPoint(): void {
-    const angle = Math.random() * Math.PI * 2;
-    const radius = Math.random() * this.arenaRadius * 0.55;
-    this.wanderTarget.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-    this.wanderTimer = 2 + Math.random() * 2.5;
-  }
-
-  update(dt: number): void {
+  update(_dt: number): void {
     const pos = this.getPosition();
-    let goal: THREE.Vector3;
-
-    if (this.target && this.hasArrived()) {
+    if (!this.target || this.hasArrived()) {
       this.moveIntent.x = this.moveIntent.z = 0;
       return;
     }
-    if (this.target && this.distanceToTarget() > this.arrivalRadius) {
-      goal = this.target;
-    } else {
-      this.wanderTimer -= dt;
-      if (this.wanderTimer <= 0 || pos.distanceTo(this.wanderTarget) < 0.8) {
-        this.pickWanderPoint();
-      }
-      goal = this.wanderTarget;
-    }
-
-    const dir = new THREE.Vector3(goal.x - pos.x, 0, goal.z - pos.z);
+    const dir = new THREE.Vector3(this.target.x - pos.x, 0, this.target.z - pos.z);
     const dist = dir.length();
     if (dist < 0.05) {
       this.moveIntent.x = 0;
@@ -77,8 +63,8 @@ export class AIController implements IController {
       return;
     }
     dir.normalize();
-    // frena un poco al acercarse al objetivo real (no al wander) para no "vibrar" sobre el punto
-    const speedScale = this.target ? Math.min(1, dist / 0.6) : 1;
+    // frena al acercarse al objetivo para no "vibrar" sobre el punto
+    const speedScale = Math.min(1, dist / 0.6);
     this.moveIntent.x = dir.x * speedScale;
     this.moveIntent.z = dir.z * speedScale;
   }

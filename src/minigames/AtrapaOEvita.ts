@@ -69,6 +69,8 @@ export class AtrapaOEvita implements IMinigame {
     this.ctx = ctx;
     this.arenaRuntime = new ArenaRuntime(ctx, Config.arena.sharedRadius, buildRewardPlaza);
     this.bursts = new BurstSystem(this.arenaRuntime.group);
+    // los bots bailan en el sitio mientras deciden su siguiente mensaje (ya no deambulan sin rumbo)
+    this.arenaRuntime.getAIControllers().forEach(({ rig }, i) => rig.character.setAmbient(i + 1, 0.3));
     this.hud = ctx.ui.mountHUD();
     this.hud.setObjective("Acércate a los mensajes para leerlos. Toca los que sean seguros; evita los sospechosos.");
     this.deck = ctx.scenarios.atrapaDeck();
@@ -207,7 +209,7 @@ export class AtrapaOEvita implements IMinigame {
       const timer = (this.aiTimers.get(participant.id) ?? 2.5) - dt;
       const needsDecision = timer <= 0 && (!controller.hasTarget() || controller.hasArrived());
       if (needsDecision) {
-        this.aiTimers.set(participant.id, 2.5 + participant.avatar.traits!.reactionTime + this.rand() * 1.2);
+        this.aiTimers.set(participant.id, 1.2 + participant.avatar.traits!.reactionTime * 0.6 + this.rand() * 0.8);
         this.decideAITarget(participant.id, controller);
       } else {
         this.aiTimers.set(participant.id, Math.max(0, timer));
@@ -305,7 +307,7 @@ export class AtrapaOEvita implements IMinigame {
           this.collect(slot, participant.id);
           controller.setTarget(null);
           // pausa para "mirar a su alrededor": evita que recojan sin parar, uno tras otro
-          this.aiTimers.set(participant.id, 1.2 + participant.avatar.traits!.reactionTime + this.rand());
+          this.aiTimers.set(participant.id, 0.5 + participant.avatar.traits!.reactionTime * 0.5 + this.rand() * 0.5);
           break;
         }
       }

@@ -1178,3 +1178,8 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
   .hud-top { top: 8px; }
 }
 @media (max-width: 520px) { .touch-mode .corner-controls { top: 176px; left: 10px; } }
+
+/* Explicación tras responder: texto cómodo de leer y botón para continuar */
+.decision-feedback { white-space: pre-line; text-align: left; line-height: 1.45; }
+.decision-continue { align-self: center; margin-top: 4px; padding: 10px 26px; font-size: 17px; }
+@media (max-height: 560px) { .decision-continue { padding: 6px 18px; font-size: 14px; } }
