@@ -108,10 +108,10 @@ export interface DecisionHandle {
   /** Tiempo para decidir: 1 = todo, 0 = agotado; null oculta la barra. */
   setTimeLeft(progress01: number | null, seconds?: number): void;
   /**
-   * Marca la opción correcta (verde) y la elegida si fue errónea (roja), con la explicación. Con `onContinue`
-   * aparece un botón "Entendido" (también Enter o Espacio): el juego espera a que el jugador termine de leer.
+   * Marca la opción correcta (verde) y la elegida si fue errónea (roja), con la explicación. `readSeconds`
+   * dibuja una barrita que se vacía en ese tiempo, para que se vea cuánto queda para seguir.
    */
-  reveal(correctIndex: number, pickedIndex: number | null, feedback: string, onContinue?: () => void): void;
+  reveal(correctIndex: number, pickedIndex: number | null, feedback: string, readSeconds?: number): void;
   hide(): void;
 }
 
@@ -555,13 +555,10 @@ export class UIManager {
     panel.append(sender, situation, optionsWrap, feedback, energyCaption, energyTrack, timeCaption, timeTrack);
     this.root.appendChild(panel);
     let buttons: HTMLButtonElement[] = [];
-    let continueBtn: HTMLElement | null = null;
-    let continueKey: ((e: KeyboardEvent) => void) | null = null;
+    let readBar: HTMLElement | null = null;
     const clearContinue = () => {
-      continueBtn?.remove();
-      continueBtn = null;
-      if (continueKey) window.removeEventListener("keydown", continueKey);
-      continueKey = null;
+      readBar?.remove();
+      readBar = null;
     };
 
     return {
@@ -604,7 +601,7 @@ export class UIManager {
           timeCaption.textContent = seconds !== undefined ? `TIEMPO PARA DECIDIR · ${Math.ceil(seconds)} s` : "TIEMPO PARA DECIDIR";
         }
       },
-      reveal: (correctIndex, pickedIndex, text, onContinue) => {
+      reveal: (correctIndex, pickedIndex, text, readSeconds) => {
         buttons.forEach((b, i) => {
           b.disabled = true;
           if (i === correctIndex) b.classList.add("correct");
@@ -613,22 +610,13 @@ export class UIManager {
         feedback.textContent = text;
         feedback.style.display = "block";
         clearContinue();
-        if (onContinue) {
-          const armedAt = performance.now() + 450; // una pulsación que ya venía en camino no salta la explicación
-          const done = () => {
-            if (performance.now() < armedAt) return;
-            clearContinue();
-            onContinue();
-          };
-          continueBtn = button("Entendido  ▶", "primary decision-continue", done);
-          feedback.after(continueBtn);
-          continueKey = (e: KeyboardEvent) => {
-            if (e.code === "Enter" || e.code === "Space") {
-              e.preventDefault();
-              done();
-            }
-          };
-          window.addEventListener("keydown", continueKey);
+        if (readSeconds) {
+          const track = el("div", "decision-read-bar");
+          const fill = el("div", "decision-read-fill");
+          fill.style.animationDuration = `${readSeconds}s`;
+          track.appendChild(fill);
+          feedback.after(track);
+          readBar = track;
         }
       },
       hide: () => {

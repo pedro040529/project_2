@@ -74,9 +74,8 @@ export class BajoPresion implements IMinigame {
   private answered = false;
   private gate = new AnswerGate(0.4);
   private streak = 0;
-  /** el jugador pulsó "Entendido" tras leer la explicación */
-  private continueRequested = false;
-  private lastHumanCorrect = true;
+  /** segundos que se queda la explicación en pantalla tras responder el humano */
+  private readSeconds = 0;
   // --- vida del escenario (ver PartyFx) ---
   private actors = new Map<string, PartyActor>();
   private baseYaw = new Map<string, number>();
@@ -405,11 +404,11 @@ export class BajoPresion implements IMinigame {
       const head = index === null ? "⏱ Se acabó el tiempo" : correct ? "✔ Correcto" : "✖ Incorrecto";
       // al fallar se muestra cuál era la mejor opción y por qué: el niño tiene que poder entenderlo
       const best = correct ? "" : `\nLa mejor opción era: «${sit.opciones[correctIndex].texto}»`;
-      this.continueRequested = false;
-      this.lastHumanCorrect = correct;
-      this.panel.reveal(correctIndex, index, `${head} (${fmt(points)})${best}\n${feedbackFor(sit.categoria, correct)}`, () => {
-        this.continueRequested = true;
-      });
+      const explanation = `${head} (${fmt(points)})${best}\n${feedbackFor(sit.categoria, correct)}`;
+      // tiempo de lectura según lo largo del texto (≈ 4 palabras por segundo, con mínimo y tope); más al fallar
+      const words = explanation.split(/\s+/).length;
+      this.readSeconds = correct ? Math.min(5, Math.max(3.5, 2 + words / 4)) : Math.min(9, Math.max(6, 2.5 + words / 4.2));
+      this.panel.reveal(correctIndex, index, explanation, this.readSeconds);
       this.panel.setTimeLeft(null);
     } else {
       this.panel.showStatus(`${holder.name} ${correct ? "acertó" : "falló"} (${fmt(points)})`);
@@ -529,7 +528,7 @@ export class BajoPresion implements IMinigame {
     if (!this.started || this.finished) return;
     this.clock += dt;
     const isHumanTurn = this.circuit.holderId === "human";
-    // mientras el jugador lee la explicación, el reloj de la partida y el orbe esperan
+    // mientras el jugador lee la explicación, el reloj de la partida y el orbe esperan (ya no hay botón: se sigue solo)
     const reading = this.phase === "feedback" && isHumanTurn;
     if (!reading) this.timeRemaining -= dt;
     this.hud.setTimer(this.timeRemaining);
@@ -554,9 +553,7 @@ export class BajoPresion implements IMinigame {
         break;
       case "feedback": {
         if (isHumanTurn) {
-          // espera a "Entendido"; si acertó se sigue solo tras unos segundos; si no hay respuesta (jugador ausente), también
-          const auto = this.lastHumanCorrect ? Config.bajoPresion.feedbackSeconds : 24;
-          if (this.continueRequested || this.phaseT >= auto) this.feedbackDone();
+          if (this.phaseT >= this.readSeconds) this.feedbackDone();
         } else if (this.phaseT >= Config.bajoPresion.npcFeedbackSeconds) {
           this.feedbackDone();
         }

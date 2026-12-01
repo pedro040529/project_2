@@ -45,8 +45,8 @@ export const Config = {
     energyOnWrong: 25,
     energyOnTimeout: 25,
     decisionSeconds: 15,
-    // pausa para leer el feedback tras responder el humano; los bots pasan casi de inmediato
-    feedbackSeconds: 3, // si acertó: lectura breve antes de seguir solo (puede pulsar "Entendido" antes); si falló, espera a "Entendido"
+    // tras responder el humano, la explicación se queda el tiempo que pide su longitud (ver BajoPresion.readSeconds);
+    // los bots pasan casi de inmediato
     npcFeedbackSeconds: 0.55,
     npcThinkSeconds: { min: 1.2, max: 3.2 },
     flightSeconds: 0.5,
