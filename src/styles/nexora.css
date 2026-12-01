@@ -1185,3 +1185,54 @@ html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 .decision-read-fill { height: 100%; width: 100%; border-radius: 999px; background: var(--nx-gold, #ffc83d); transform-origin: left center; animation: readDrain linear forwards; }
 @keyframes readDrain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .decision-read-fill { animation: none; } }
+
+/* ===== Celular: que los avisos del juego no se pisen entre sí ni con la mira ===== */
+/* el cartel de ayuda se desvanece a los 8 s (ya se aprendió) */
+.touch-mode .pointer-hint { animation: hintFade .6s 8s forwards; }
+@keyframes hintFade { to { opacity: 0; visibility: hidden; } }
+@media (max-height: 560px) {
+  /* arriba a la izquierda va el reloj (junto al botón de sonido), arriba a la derecha el ranking y arriba al centro los avisos */
+  .touch-mode .hud-top { left: 52px; right: auto; transform: none; }
+  .touch-mode .rival-ping { top: 8px; font-size: 11px; padding: 3px 10px; }
+  .touch-mode .hud-streak { bottom: auto; top: 62px; left: 52px; transform: none; font-size: 13px; padding: 3px 12px; }
+  .touch-mode .hud-streak.show { animation: none; }
+  .touch-mode .hud-feedback { bottom: 6px; font-size: 11.5px; padding: 6px 12px; max-width: min(560px, 62vw); }
+  .touch-mode .hud:has(.hud-feedback.show) .pointer-hint { visibility: hidden; }
+}
+
+/* Celular apaisado (pantalla baja y ancha): los menús van a un lado para que se vea el personaje, y los botones principales quedan siempre a la vista */
+@media (max-height: 560px) and (min-aspect-ratio: 3/2) {
+  .screen.lobby-screen,
+  .screen.customize-screen {
+    justify-content: flex-start;
+    align-items: center;
+    padding: 6px 6px 6px clamp(10px, 3vw, 40px);
+    background: linear-gradient(90deg, rgba(5, 8, 28, 0.55), transparent 62%);
+  }
+  .screen.results-screen {
+    justify-content: flex-end;
+    align-items: center;
+    padding: 6px clamp(10px, 3vw, 40px) 6px 6px;
+    background: linear-gradient(270deg, rgba(5, 8, 28, 0.5), transparent 55%);
+  }
+  .touch-mode .screen.lobby-screen, .touch-mode .screen.customize-screen { padding-left: 52px; } /* deja sitio al botón de sonido */
+  .lobby-card, .customize-card { width: min(420px, 50vw); }
+  .results-panel { width: min(540px, 66vw); }
+  .custom-actions {
+    position: sticky;
+    bottom: -12px;
+    padding: 6px 0 2px;
+    background: linear-gradient(0deg, rgba(14, 20, 64, 0.97) 65%, transparent);
+  }
+}
+
+/* pantallas bajas: el botón principal de instrucciones y resultados queda siempre visible aunque la tarjeta se desplace */
+@media (max-height: 560px) {
+  .instructions-card > .btn.primary,
+  .results-panel > .btn.primary {
+    position: sticky;
+    bottom: -10px;
+    z-index: 2;
+    box-shadow: 0 -12px 14px 6px rgba(14, 20, 64, 0.96), 0 4px 0 #b14a1a;
+  }
+}

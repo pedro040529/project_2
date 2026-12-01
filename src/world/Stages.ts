@@ -181,8 +181,10 @@ export class CustomizeStage extends BaseStage {
       this.camera.lookAt(0, -1.1, 0);
       return;
     }
+    // en pantallas muy anchas (celular de lado) el menú ocupa la izquierda: el Guardián se corre más a la derecha
+    const shift = this.camera.aspect > 2 ? 1.5 : 0;
     this.camera.position.set(1.2, 2.2, 6.2);
-    this.camera.lookAt(-0.9, 1.7, 0);
+    this.camera.lookAt(-0.9 - shift, 1.7, 0);
   }
 }
 

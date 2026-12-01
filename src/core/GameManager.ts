@@ -89,6 +89,19 @@ export class GameManager {
     if (isTouchDevice()) {
       this.input.attachTouch(new TouchControls(document.getElementById("app")!, this.input));
       document.body.classList.add("touch-mode");
+      // en el primer toque pasa a pantalla completa (oculta la barra del navegador) y fija el modo horizontal, si el
+      // dispositivo lo permite; si no, no pasa nada
+      window.addEventListener(
+        "pointerup",
+        () => {
+          const doc = document.documentElement as HTMLElement & { requestFullscreen?: (o?: FullscreenOptions) => Promise<void> };
+          const lock = (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock;
+          Promise.resolve(doc.requestFullscreen?.({ navigationUI: "hide" }))
+            .then(() => lock?.call(screen.orientation, "landscape"))
+            .catch(() => {});
+        },
+        { once: true }
+      );
     }
     NexoraDebug.setCameraAndRenderer(this.camera, this.renderer);
 

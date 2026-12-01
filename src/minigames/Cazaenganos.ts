@@ -379,7 +379,7 @@ export class Cazaenganos implements IMinigame {
     const c = this.cursorClient();
     this.hud.aimCrosshair(c.x, c.y, !!target);
     this.hud.showPointerHint(this.ctx.input.touchMode
-      ? "Apunta con el centro de la pantalla (se pone amarilla sobre una tarjeta) y pulsa DISPARAR"
+      ? "Pon la mira sobre una tarjeta y pulsa DISPARAR"
       : this.ctx.input.pointerLocked
       ? "Mueve el mouse para mirar · clic para disparar (mira amarilla = hay una tarjeta) · WASD: moverte · Esc: soltar el mouse"
       : "Haz clic en la pantalla para activar la cámara con el mouse");
